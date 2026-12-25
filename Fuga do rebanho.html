@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fuga do rebanho</title>
+<meta name="claude:search" content="Um joguinho 3D de corrida em que uma menina foge de um rebanho de gado pelo pasto. Deslize para cima para pular troncos e para baixo para passar sob cercas, no celular. Jogo de corrida infinita ao entardecer.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9b98a;font-family:system-ui,sans-serif;touch-action:none}
+canvas{display:block}
+#p{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;color:#2b1a10;font-weight:700;font-size:20px}
+#m{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:min(320px,84%);text-align:center;background:#fff6e9;color:#2b1a10;border-radius:14px;padding:16px}
+button{font:700 17px system-ui;background:#8a2f1d;color:#fff;border:0;border-radius:8px;padding:10px 22px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="p"></div><div id="a" style="position:fixed;bottom:calc(30px + env(safe-area-inset-bottom,0px));left:8%;right:8%;text-align:center;font:700 22px system-ui;color:#fff;text-shadow:0 2px 4px #000;pointer-events:none"></div>
+<div id="m"><h2>Fuga do rebanho</h2><p id="t">Deslize para cima para pular os troncos e para baixo para passar por baixo das cercas.</p><button id="b">Começar</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const S=new THREE.Scene();S.background=new THREE.Color(0xe9b98a);S.fog=new THREE.Fog(0xe9b98a,22,55);
+const C=new THREE.PerspectiveCamera(42,1,.1,100);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(R.domElement);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.fov=C.aspect<1?55:38;C.position.set(12,8,6.5);C.lookAt(0,.8,0);C.updateProjectionMatrix();S.fog.near=24;S.fog.far=55}
+onresize=size;size();
+S.add(new THREE.HemisphereLight(0xfff0dd,0x55662a,.75));
+const sol=new THREE.DirectionalLight(0xffd7a0,1);sol.position.set(6,10,5);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);
+Object.assign(sol.shadow.camera,{left:-16,right:16,top:12,bottom:-12});S.add(sol);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+function add(g,geo,c,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m}
+const bola=new THREE.SphereGeometry(1,24,18);
+const cil=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,14);
+function membro(g,x,y,z,comp,r,c,pe){const j=new THREE.Group();j.position.set(x,y,z);g.add(j);add(j,cil(r,r*.7,comp),c,0,-comp/2,0);add(j,bola,pe,.04,-comp,0,r*1.3,r,r);return j}
+const chao=new THREE.Mesh(new THREE.PlaneGeometry(200,120),mat(0x7d8a3a));chao.rotation.x=-Math.PI/2;chao.receiveShadow=true;S.add(chao);
+const trilha=new THREE.Mesh(new THREE.PlaneGeometry(200,3.6),mat(0xa9784c));trilha.rotation.x=-Math.PI/2;trilha.position.y=.01;trilha.receiveShadow=true;S.add(trilha);
+const cenario=[];
+for(let i=0;i<90;i++){const g=new THREE.Group(),z=(i%3?-1:1)*(3+Math.random()*(i%3?18:2));
+ if(i%3&&z<-7){add(g,cil(.15,.25,1.6),0x5b3b22,0,.8,0);add(g,bola,0x4d6b2c,0,2.1,0,1.1,.9,1.1);add(g,bola,0x5c7a30,.6,1.8,.2,.7,.6,.7)}
+ else add(g,new THREE.ConeGeometry(.2,.45,5),0x66762c,0,.2,0);
+ g.position.set(Math.random()*60-30,0,z);S.add(g);cenario.push(g)}
+// menina
+const menina=new THREE.Group();S.add(menina);
+const pele=0xc98b65,cabelo=0x35190d,roupa=0xb8322a;
+add(menina,cil(.2,.38,.75),roupa,0,1.25,0);
+add(menina,cil(.08,.08,.18),pele,0,1.7,0);
+add(menina,bola,pele,0,2,0,.28,.3,.26);
+add(menina,bola,cabelo,-.05,2.09,0,.31,.27,.29);
+const rabo=add(menina,bola,cabelo,-.4,1.95,0,.28,.12,.12);
+[-.09,.09].forEach(z=>add(menina,bola,0x1a0f0a,.26,2.01,z,.025,.035,.03));
+add(menina,bola,pele,.28,1.94,0,.045,.04,.04);
+const pernas=[-.15,.15].map(z=>membro(menina,0,.95,z,.85,.11,pele,0x2d3550));
+const bracos=[-.32,.32].map(z=>membro(menina,0,1.55,z,.62,.075,pele,pele));
+// gado
+function boi(cor,manchas){const g=new THREE.Group();
+ add(g,bola,cor,0,1.35,0,1.15,.7,.62);add(g,bola,cor,.6,1.5,0,.6,.68,.55);add(g,bola,cor,-.7,1.45,0,.55,.62,.55);
+ if(manchas)[[.2,1.6,.45],[-.6,1.3,.43],[.1,1.2,-.45]].forEach(p=>add(g,bola,0xf1e8da,...p,.45,.35,.18));
+ add(g,cil(.28,.42,.8),cor,1.15,1.65,0).rotation.z=-1;
+ const h=new THREE.Group();h.position.set(1.6,1.85,0);g.add(h);
+ add(h,bola,cor,0,0,0,.38,.36,.32);add(h,bola,cor,.28,-.17,0,.33,.23,.24);add(h,bola,0xb98579,.52,-.21,0,.14,.17,.21);
+ [-1,1].forEach(s=>{add(h,bola,0x0c0806,.25,.08,s*.27,.05,.05,.04);add(h,bola,cor,-.1,.12,s*.42,.1,.08,.2);
+  add(h,new THREE.ConeGeometry(.07,.5,10),0xe6d7b4,.02,.38,s*.27).rotation.x=s*.7});
+ add(g,cil(.04,.03,1),cor,-1.3,1.15,0).rotation.z=-.4;add(g,bola,0x1d120c,-1.52,.65,0,.1,.18,.1);
+ g.pernas=[[.7,-.32],[.7,.32],[-.7,-.32],[-.7,.32]].map(p=>membro(g,p[0],1.1,p[1],1,.17,cor,0x1d1510));
+ S.add(g);return g}
+const gado=[[0x6b3a1f,false,0,0],[0x241c19,true,-1.3,-2],[0xc9b08c,false,-1.8,1.7],[0x4a2817,true,-3.6,.3],[0x8c5a34,false,-4,-2.6]].map(a=>{const g=boi(a[0],a[1]);g.dx=a[2];g.position.z=a[3];return g});
+const obs=[0,1,2,3].map(n=>{const g=new THREE.Group();g.cerca=n%2===1;
+ if(g.cerca){[-1.6,1.6].forEach(z=>add(g,cil(.14,.16,2.5),0x5b3b22,0,1.25,z));[1.5,1.9,2.3].forEach(y=>add(g,cil(.11,.11,3.4),0x9a6b3f,0,y,0).rotation.x=Math.PI/2)}
+ else{add(g,cil(.3,.3,2.4),0x6a4526,0,.3,0).rotation.x=Math.PI/2;add(g,cil(.22,.22,2.42),0xc99a66,0,.3,0).rotation.x=Math.PI/2}
+ S.add(g);return g});
+const sand=pernas.map(q=>{const g=new THREE.Group();add(g,cil(.14,.14,.07),0xe8478b,0,0,0,1.5,1,.9);add(g,new THREE.TorusGeometry(.1,.025,8,16,Math.PI),0xffd34d,.04,.04,0).rotation.y=Math.PI/2;q.add(g);return g});
+let joga=false,y=0,vy=0,baixo=0,pts=0,seg=0,perto=-6,alvo=-6,tempo=0,fase=0,voo=0,avisoT=0,solto=null;
+function aviso(txt){a.textContent=txt;avisoT=3}
+function reinicia(){y=vy=baixo=pts=seg=fase=voo=0;perto=alvo=-6;solto=null;a.textContent='';
+ sand.forEach((s,i)=>{pernas[i].add(s);s.position.set(.07,-.95,0);s.rotation.set(0,0,0);s.scale.set(1,1,1)});
+ obs.forEach((o,i)=>{o.position.x=10+i*8;o.bateu=false;o.visible=true});joga=true;m.style.display='none'}
+function pula(){if(joga&&y===0){vy=9;baixo=0}}
+function abaixa(){if(joga){baixo=.8;if(y)vy=-12}}
+function fim(txt){joga=false;a.textContent='';m.style.display='';t.textContent=txt;b.textContent='Jogar de novo'}
+b.onclick=()=>{reinicia();b.blur()};
+onkeydown=e=>{if(e.code==='ArrowUp'||e.code==='Space'){e.preventDefault();pula()}if(e.code==='ArrowDown'){e.preventDefault();abaixa()}};
+let toque=null;
+R.domElement.onpointerdown=e=>toque=e.clientY;
+onpointermove=e=>{if(toque===null)return;const d=e.clientY-toque;if(Math.abs(d)>30){d<0?pula():abaixa();toque=null}};
+onpointerup=onpointercancel=()=>toque=null;
+reinicia();joga=false;m.style.display='';
+let antes=performance.now();
+function quadro(agora){const dt=Math.min((agora-antes)/1000,.05);antes=agora;
+ const v=joga?6+Math.min(seg/15,2.5):0;tempo+=dt*(joga?1:.15);
+ vy-=24*dt;y=Math.max(0,y+vy*dt);if(!y)vy=0;baixo=Math.max(0,baixo-dt);
+ const f=tempo*12,s=Math.sin(f);
+ menina.position.y=y+(joga?Math.abs(s)*.08:0);menina.rotation.z=joga?(baixo?-.35:-.12):0;menina.scale.y=baixo?.55:1;
+ pernas.forEach((q,i)=>q.rotation.z=(i?-s:s)*.8);bracos.forEach((q,i)=>q.rotation.z=(i?s:-s)*.9);rabo.rotation.z=s*.25;
+ if(joga){seg+=dt;pts+=dt*10;p.textContent=Math.floor(pts)+' m';
+  if(fase===0&&seg>12){fase=1;S.attach(sand[0]);solto=sand[0];aviso('Ai! Perdi uma sandália!')}
+  if(fase===1&&seg>35){fase=2;S.attach(sand[1]);obs.forEach(o=>o.visible=false);aviso('Toma essa, boi!')}
+  if(fase===2){voo+=dt;const k=Math.min(voo,1),s1=sand[1];bracos[1].rotation.z=2.6-k*2;
+   s1.position.set((perto+1.9)*k,1.6+(.4*k)+Math.sin(k*Math.PI)*2,0);s1.rotation.z+=dt*15;s1.scale.set(1.8,1.8,1.8);
+   if(k===1){fase=3;aviso('Acertou em cheio!')}}
+  if(fase===3){voo+=dt;alvo=-25;sand[1].visible=voo<1.6;if(voo>4)fim('Ela conseguiu fugir! Descalça, mas salva. Distância: '+Math.floor(pts)+' metros.')}
+  if(fase<2)alvo=Math.max(-6,alvo-dt*.15)}
+ sand[1].visible=fase<3||voo<1.6;
+ if(solto){solto.position.x-=v*dt;solto.position.y=Math.max(.05,solto.position.y-4*dt);solto.rotation.x+=dt*5}
+ if(avisoT>0&&(avisoT-=dt)<=0)a.textContent='';
+ perto+=(alvo-perto)*dt*(fase===3?.7:3);
+ gado.forEach((g,i)=>{const q=f*(fase===3?.3:.7)+i;g.position.x=perto+g.dx;g.position.y=Math.abs(Math.sin(q))*.18;g.rotation.z=Math.sin(q)*.04;
+  g.pernas.forEach((l,n)=>l.rotation.z=Math.sin(q+(n>1?2.5:0)+n*.4)*.6)});
+ cenario.forEach(g=>{g.position.x-=v*dt;if(g.position.x<-30)g.position.x+=60});
+ obs.forEach(o=>{o.position.x-=v*dt;
+  if(o.position.x<-12){o.position.x=Math.max(...obs.map(k=>k.position.x))+7+Math.random()*4;o.bateu=false}
+  if(joga&&fase<2&&!o.bateu&&Math.abs(o.position.x)<.4&&(o.cerca?!baixo:y<.55)){o.bateu=true;alvo+=1.6}});
+ if(joga&&alvo>-1.8)fim('O rebanho alcançou você depois de '+Math.floor(pts)+' metros.');
+ R.render(S,C);requestAnimationFrame(quadro)}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
